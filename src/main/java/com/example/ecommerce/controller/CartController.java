@@ -7,10 +7,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.ecommerce.model.Cart;
 import com.example.ecommerce.payload.CartDTO;
 import com.example.ecommerce.service.CartService;
 import com.example.ecommerce.util.AuthUtil;
@@ -45,5 +45,11 @@ public class CartController {
         System.out.println("Find Id by email is >>>>>>>>" + cartId);
         CartDTO cartDTO = cartService.findCartByEmailAndCartId(email, cartId);
         return new ResponseEntity<>(cartDTO, HttpStatus.FOUND);
+    }
+
+    @PutMapping("cart/products/{productId}/quantity/{operation}")
+    public ResponseEntity<CartDTO> updateProductQuantityInCart(@PathVariable Long productId, @PathVariable String operation){
+        CartDTO cartDTO = cartService.updateProductQuantityInCart(productId, operation.equalsIgnoreCase("delete")? -1 : 1);
+        return new ResponseEntity<CartDTO>(cartDTO, HttpStatus.OK);
     }
 }

@@ -6,6 +6,7 @@ import java.util.stream.Stream;
 
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.example.ecommerce.exceptions.APIException;
 import com.example.ecommerce.exceptions.ResourceNotFoundException;
@@ -146,6 +147,57 @@ public class CartServiceImpl implements CartService{
                 modelMapper.map(p.getProduct(),ProductDTO.class)
             ).collect(Collectors.toList());
         cartDTO.setProducts(productDTOs);
+        return cartDTO;
+    }
+
+    @Transactional 
+    @Override
+    public CartDTO updateProductQuantityInCart(Long productId, int i) {
+        String loggedUserEmail = authUtil.loggedInEmail();
+        Cart cartByEmail = cartRepository.cartByEmail(loggedUserEmail);
+        Long cartId = cartByEmail.getCartId();
+
+        Cart cart = cartRepository.findCartByEmailAndCartId(loggedUserEmail,cartId);
+
+        Product product = productRepository.findById(productId)
+        .orElseThrow(()->(new ResourceNotFoundException("ProductId","productId", productId)));
+
+        if(product.getQuantity() == 0){
+            throw new APIException(product.getProductName()+ " is out of stock!");
+        }
+
+        if(product.getQuantity() < i){
+            throw new APIException("Avaliable stock for "+ product.getProductName()+ " is "+product.getQuantity()+ " items!");
+        }
+
+        CartItem cartItem = cartItemRepository.findCartItemByProductIdAndCartId(cartId, productId);
+
+        if(cartItem == null){
+            throw new APIException("There is no product in the cart!");
+        }
+
+        cartItem.setProductPrice(product.getSpecialPrice());
+        cartItem.setQuantity(product.getQuantity() + i);
+        cartItem.setDiscount(product.getDiscount());
+        cart.setTotalPrice(cart.getTotalPrice() + (cartItem.getProductPrice() * i));
+
+        cartRepository.save(cart);
+
+        CartItem savedCartItem = cartItemRepository.save(cartItem);
+        if(savedCartItem.getQuantity() == 0){
+            cartItemRepository.deleteById(savedCartItem.getCartItemId());
+        }
+
+        CartDTO cartDTO = modelMapper.map(cart, CartDTO.class);
+        List<CartItem> cartItems = cart.getCartItems();
+
+        Stream<ProductDTO> productStream = cartItems.stream().map(item -> {
+            ProductDTO productDTO = modelMapper.map(item.getProduct(),ProductDTO.class);
+            product.setQuantity(item.getQuantity());
+            return productDTO;
+        });
+
+        cartDTO.setProducts(productStream.toList());
         return cartDTO;
     }
 }
